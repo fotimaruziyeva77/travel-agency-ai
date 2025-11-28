@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useSupabaseRequired } from "@/lib/supabase";
+import { createClient } from "@/lib/supabase/client";
 
 /** Props for the LoginForm component. */
 interface LoginFormProps {
@@ -55,10 +55,11 @@ export function LoginForm({ redirectTo = "/dashboard", className }: LoginFormPro
 
   const [state, setState] = useState<LoginState>({ success: false });
   const [isLoading, setIsLoading] = useState(false);
+  const [socialLoading, setSocialLoading] = useState<"github" | "google" | null>(null);
   const emailId = useId();
   const passwordId = useId();
 
-  const supabase = useSupabaseRequired();
+  const supabase = createClient();
 
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   const nextSuffix = nextParam ? `?next=${encodeURIComponent(nextParam)}` : "";
@@ -129,17 +130,44 @@ export function LoginForm({ redirectTo = "/dashboard", className }: LoginFormPro
   };
 
   const handleSocialLogin = async (provider: "github" | "google") => {
-    const { error: oAuthError } = await supabase.auth.signInWithOAuth({
-      options: {
-        redirectTo: `${origin}/auth/callback${nextSuffix}`,
-      },
-      provider,
-    });
-    if (oAuthError) {
+    setSocialLoading(provider);
+    setState({ success: false });
+
+    try {
+      const redirectToUrl = `${origin}/auth/callback${nextSuffix}`;
+      
+      console.log("Starting OAuth for:", provider, "Redirect to:", redirectToUrl);
+
+      const { data, error: oAuthError } = await supabase.auth.signInWithOAuth({
+        provider,
+        options: {
+          redirectTo: redirectToUrl,
+        },
+      });
+
+      console.log("OAuth response:", { data, error: oAuthError });
+
+      if (oAuthError) {
+        setState({
+          error: `${provider} authentication failed: ${oAuthError.message}`,
+          success: false,
+        });
+        return;
+      }
+
+      // Agar URL qaytgan bo'lsa, redirect qilish
+      if (data?.url) {
+        window.location.href = data.url;
+      }
+
+    } catch (err) {
+      console.error("Social login exception:", err);
       setState({
-        error: "Social login failed. Please try again.",
+        error: `An unexpected error occurred during ${provider} login`,
         success: false,
       });
+    } finally {
+      setSocialLoading(null);
     }
   };
 
@@ -216,15 +244,17 @@ export function LoginForm({ redirectTo = "/dashboard", className }: LoginFormPro
             type="button"
             variant="outline"
             onClick={() => handleSocialLogin("github")}
+            disabled={isLoading || socialLoading !== null}
           >
-            Continue with GitHub
+            {socialLoading === "github" ? "Connecting..." : "Continue with GitHub"}
           </Button>
           <Button
             type="button"
             variant="outline"
             onClick={() => handleSocialLogin("google")}
+            disabled={isLoading || socialLoading !== null}
           >
-            Continue with Google
+            {socialLoading === "google" ? "Connecting..." : "Continue with Google"}
           </Button>
         </div>
       </CardContent>
