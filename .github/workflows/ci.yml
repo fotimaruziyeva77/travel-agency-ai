@@ -54,7 +54,7 @@ jobs:
           pnpm install --frozen-lockfile
 
       - name: Cache Vite/Vitest/TS caches
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           key: ${{ runner.os }}-vite-vitest-${{ hashFiles('frontend/pnpm-lock.yaml','frontend/vitest.config.ts','frontend/tsconfig.json','frontend/package.json') }}
           restore-keys: |
@@ -148,7 +148,7 @@ jobs:
           pnpm install --frozen-lockfile
 
       - name: Cache Vite/Vitest/TS caches
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           key: ${{ runner.os }}-vite-vitest-${{ hashFiles('frontend/pnpm-lock.yaml','frontend/vitest.config.ts','frontend/tsconfig.json','frontend/package.json') }}
           restore-keys: |
